@@ -605,10 +605,22 @@ mca_quick_charge_adjust_adapter_mode(struct mca_quick_charge_info *info)
 			}
 		}
 
-		if (cap_info.cap[i].max_voltage >=
-			    MCA_QUICK_CHG_DIV2_VOLT_TH_HIGH * ratio &&
-		    cap_info.cap[i].min_voltage <=
-			    MCA_QUICK_CHG_DIV2_VOLT_TH_LOW * ratio) {
+		/*
+		 * A third-party PPS source that tops out at 11 V only matches
+		 * 1:1 here when batt_type doubles the thresholds, and 1:1 asks
+		 * for vbat + 300 mV, below the 5 V APDO floor, so the ADSP
+		 * rejects every request.  Let such a source use 2:1 at the
+		 * unscaled thresholds instead.
+		 */
+		if ((cap_info.cap[i].max_voltage >=
+			     MCA_QUICK_CHG_DIV2_VOLT_TH_HIGH * ratio &&
+		     cap_info.cap[i].min_voltage <=
+			     MCA_QUICK_CHG_DIV2_VOLT_TH_LOW * ratio) ||
+		    (info->proc_data.adp_type == XM_CHARGER_TYPE_PPS &&
+		     cap_info.cap[i].max_voltage >=
+			     MCA_QUICK_CHG_DIV2_VOLT_TH_HIGH &&
+		     cap_info.cap[i].min_voltage <=
+			     MCA_QUICK_CHG_DIV2_VOLT_TH_LOW)) {
 			info->proc_data.adp_info[i].adp_mode |=
 				MCA_QUICK_CHG_MODE_DIV_2;
 			mode |= MCA_QUICK_CHG_MODE_DIV_2;
