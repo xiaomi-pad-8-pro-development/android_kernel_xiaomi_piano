@@ -494,3 +494,4 @@ msm_video.ko
 msm_kgsl.ko
 nanosic_driver.ko
 xiaomi_hall.ko
+mi_thermal_interface.ko
