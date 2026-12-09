@@ -376,8 +376,6 @@ msm_ext_display.ko
 sync_fence.ko
 msm_hw_fence.ko
 msm-mmrm.ko
-smmu_proxy_dlkm.ko
-smcinvoke_dlkm.ko
 synx-driver.ko
 ipclite.ko
 xiaomi_touch.ko
