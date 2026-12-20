@@ -144,6 +144,11 @@
 };
 /* mitee vm */
 
+/* Piano Global disables the PMIC actuator as well as SWR haptics. */
+&pmih010x_haptics {
+	status = "disabled";
+};
+
 &L9B {
 	regulator-min-microvolt = <3300000>;
 	regulator-max-microvolt = <3300000>;

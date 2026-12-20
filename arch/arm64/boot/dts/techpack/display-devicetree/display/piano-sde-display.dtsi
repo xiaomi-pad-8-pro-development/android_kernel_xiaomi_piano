@@ -1,7 +1,10 @@
 #include "sun-sde-display.dtsi"
 #include "dsi-panel-nt37801-dsc-wqhd-plus-video.dtsi"
+/* Global P81 uses flag 0x40 on the CABC page-select packet. */
+#define MI_CABC_PAGE_FLAGS 40
 #include "dsi-panel-p81-42-02-0a-dualdsi-dsc-lcd-video.dtsi"
 #include "dsi-panel-p81-35-02-0b-dualdsi-dsc-lcd-video.dtsi"
+#undef MI_CABC_PAGE_FLAGS
 
 &soc {
 	dsi_panel_pwr_supply_P81: dsi_panel_pwr_supply_P81 {

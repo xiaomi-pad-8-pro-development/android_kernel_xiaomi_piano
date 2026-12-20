@@ -38,20 +38,23 @@ mi,mdss-dsi-dispparam-pen-clear-command = [
 ];
 mi,mdss-dsi-dispparam-pen-clear-command-state = "dsi_lp_mode";
 
+#ifndef MI_CABC_PAGE_FLAGS
+#define MI_CABC_PAGE_FLAGS 00
+#endif
 mi,mdss-dsi-cabcuion-command = [
-    15 00 00 00 00 00 02 FF 10
+    15 00 00 MI_CABC_PAGE_FLAGS 00 00 02 FF 10
     15 00 00 00 00 00 02 55 01
 ];
 mi,mdss-dsi-cabcstillon-command = [
-    15 00 00 00 00 00 02 FF 10
+    15 00 00 MI_CABC_PAGE_FLAGS 00 00 02 FF 10
     15 00 00 00 00 00 02 55 02
 ];
 mi,mdss-dsi-cabcmovieon-command = [
-    15 00 00 00 00 00 02 FF 10
+    15 00 00 MI_CABC_PAGE_FLAGS 00 00 02 FF 10
     15 00 00 00 00 00 02 55 03
 ];
 mi,mdss-dsi-cabcoff-command = [
-    15 00 00 00 00 00 02 FF 10
+    15 00 00 MI_CABC_PAGE_FLAGS 00 00 02 FF 10
     15 00 00 00 00 00 02 55 00
 ];
 
