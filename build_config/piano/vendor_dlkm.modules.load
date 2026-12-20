@@ -12,7 +12,6 @@ mhi_dev_satellite.ko
 pinctrl-spmi-gpio.ko
 pinctrl-spmi-mpp.ko
 gpio-mi-t1.ko
-gpio-tiantong-msc06a.ko
 pci-msm-drv.ko
 clk-scmi.ko
 debugcc-sun.ko
@@ -61,9 +60,7 @@ adsp_sleepmon.ko
 panel_event_notifier.ko
 qti_pmic_glink.ko
 altmode-glink.ko
-qti_battery_debug.ko
 charger-ulog-glink.ko
-pmic-glink-debug.ko
 wcd_usbss_i2c.ko
 dmesg_dumper.ko
 gh_tlmm_vm_mem_access.ko
@@ -75,11 +72,9 @@ qti_dmof_scmi.ko
 qti-fixed-regulator.ko
 qcom-amoled-regulator.ko
 qti-ocp-notifier.ko
-wl2868c-msc06a-regulator.ko
 hvc_gunyah.ko
 msm_geni_serial.ko
 rdbg.ko
-qcom_iommu_debug.ko
 drm_dp_aux_bus.ko
 drm_display_helper.ko
 lt9611uxc.ko
@@ -177,12 +172,10 @@ bcl_soc.ko
 qti_userspace_cdev.ko
 ddr_cdev.ko
 qti_cpufreq_cdev.ko
-thermal_config.ko
 qti_devfreq_cdev.ko
 max31760_fan.ko
 gpu_dump_skip_cdev.ko
 qcom_edac.ko
-qcom-cpufreq-hw-debug.ko
 qcom_lpm.ko
 leds-qcom-flash.ko
 leds-qcom-lpg.ko
@@ -215,10 +208,6 @@ qcom-vadc-common.ko
 qti-glink-adc.ko
 nvmem_qfprom.ko
 rsmc_driver.ko
-dump_display.ko
-mi_stack.ko
-bootmonitor.ko
-mi_trace.ko
 swinfo.ko
 fm_ntag_i2c.ko
 ofpart.ko
