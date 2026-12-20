@@ -347,8 +347,7 @@ static int mca_wireless_quick_charge_smartchg_baa_update_volt_info(
 	struct smart_batt_spec *pbatt_spec)
 {
 	struct mca_wireless_quick_charge_volt_para_info *volt_info = NULL;
-	struct mca_wireless_quick_charge_volt_para *old_volt_para = NULL,
-						   *new_volt_para = NULL;
+	struct mca_wireless_quick_charge_volt_para *volt_para;
 
 	if (pbatt_spec->ffc)
 		volt_info = &qc_temp_para->volt_ffc_info;
@@ -363,36 +362,27 @@ static int mca_wireless_quick_charge_smartchg_baa_update_volt_info(
 		qc_temp_para->temp_para.temp_high, pbatt_spec->t_range.min,
 		pbatt_spec->t_range.max);
 
-	new_volt_para = kcalloc(pbatt_spec->step_size, sizeof(*new_volt_para),
-				GFP_KERNEL);
-	if (!new_volt_para) {
-		mca_log_err("volt para no mem\n");
-		return -ENOMEM;
+	/*
+	 * Charge workers hold pointers into this table and index it without a
+	 * common lock, so never free or resize it. Each field stays valid while
+	 * it is updated. stage_para is sized to match the DT table too.
+	 */
+	volt_para = volt_info->volt_para;
+	if (!volt_para || pbatt_spec->step_size != volt_info->volt_para_size) {
+		mca_log_err("step size mismatch, keep DT volt para\n");
+		return -EINVAL;
 	}
 
 	for (int i = 0; i < volt_info->volt_para_size; i++) {
-		mca_log_debug(
-			"volt_para[%d] voltage: %d, current_max: %d, current_min: %d\n",
-			i, volt_info->volt_para[i].voltage,
-			volt_info->volt_para[i].current_max,
-			volt_info->volt_para[i].current_min);
-	}
-
-	for (int i = 0; i < pbatt_spec->step_size; i++) {
-		new_volt_para[i].voltage = pbatt_spec->steps[i].mv;
-		new_volt_para[i].current_max = pbatt_spec->steps[i].ma_h;
-		new_volt_para[i].current_min = pbatt_spec->steps[i].ma_l;
 		mca_log_info(
-			"new_volt_para[%d] voltage: %d, current_max: %d, current_min: %d\n",
-			i, new_volt_para[i].voltage,
-			new_volt_para[i].current_max,
-			new_volt_para[i].current_min);
+			"volt_para[%d] voltage: %d => %d, current_max: %d => %d, current_min: %d => %d\n",
+			i, volt_para[i].voltage, pbatt_spec->steps[i].mv,
+			volt_para[i].current_max, pbatt_spec->steps[i].ma_h,
+			volt_para[i].current_min, pbatt_spec->steps[i].ma_l);
+		WRITE_ONCE(volt_para[i].voltage, pbatt_spec->steps[i].mv);
+		WRITE_ONCE(volt_para[i].current_max, pbatt_spec->steps[i].ma_h);
+		WRITE_ONCE(volt_para[i].current_min, pbatt_spec->steps[i].ma_l);
 	}
-
-	old_volt_para = volt_info->volt_para;
-	volt_info->volt_para = new_volt_para;
-	volt_info->volt_para_size = pbatt_spec->step_size;
-	kfree(old_volt_para);
 
 	return 0;
 }
@@ -416,7 +406,12 @@ static int mca_wireless_quick_charge_smartchg_update_baa_para(void *data,
 	}
 
 	for (int i = 0; i < ffc_size + normal_size; i++) {
-		pbatt_spec = (struct smart_batt_spec *)(baa_para + offset);
+		struct smart_batt_spec spec;
+
+		pbatt_spec = &spec;
+		memcpy(pbatt_spec, baa_para + offset, offsetof(struct smart_batt_spec, steps));
+		if (!pbatt_spec->step_size || pbatt_spec->step_size > ARRAY_SIZE(curve))
+			return -EINVAL;
 		offset += offsetof(struct smart_batt_spec, steps);
 
 		memset(curve, 0, sizeof(curve));

@@ -20,6 +20,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
@@ -1444,54 +1445,48 @@ static int smart_charge_handle_baa_data(struct smart_charge_info *info)
 	return 0;
 }
 
-static int smart_charge_cal_checksum(struct smart_charge_info *info)
+/* Check the complete table before any charge controller receives a section. */
+static int smart_charge_validate_basp(const char *buf, size_t capacity)
 {
-	struct smart_basp_header *basp_header = NULL;
-	uint32_t checksum = 0;
-	size_t i = 0;
-	size_t total_len;
-	char *temp_buff = info->mmap_addr;
-	size_t buffer_size = info->mmap_size;
+	const struct smart_basp_header *h = (const void *)buf;
+	const size_t prefix = offsetof(struct smart_batt_spec, steps);
+	const size_t curve_size = sizeof(struct smart_batt_spec_curve);
+	const size_t term_size = sizeof(struct smart_batt_jeita_term_para);
+	struct smart_batt_spec spec;
+	size_t len, pos, i;
+	u32 sum = 0;
+	u64 terms, curves;
 
-	if (!temp_buff) {
-		mca_log_err("mmap_addr is NULL\n");
-		return -1;
+	if (!buf || capacity < sizeof(*h))
+		return -EINVAL;
+	len = h->total_len;
+	if (len < sizeof(*h) || len > capacity || h->type)
+		return -EINVAL;
+	for (i = 0; i < len; i++) {
+		if (i < offsetof(struct smart_basp_header, checksum) ||
+		    i >= offsetof(struct smart_basp_header, type))
+			sum += (u8)buf[i];
 	}
+	if (sum != h->checksum)
+		return -EINVAL;
 
-	basp_header = kmalloc(sizeof(struct smart_basp_header), GFP_KERNEL);
-	if (!basp_header) {
-		mca_log_err("Alloc header failed\n");
-		return -1;
+	terms = (u64)h->jeita_ffc_term_size + h->jeita_normal_term_size;
+	curves = (u64)h->wired_ffc_size + h->wired_normal_size +
+		 h->wls_ffc_size + h->wls_normal_size;
+	if (terms > (len - sizeof(*h)) / term_size || (!terms && !curves))
+		return -EINVAL;
+	pos = sizeof(*h) + terms * term_size;
+	for (i = 0; i < curves; i++) {
+		if (len - pos < prefix)
+			return -EINVAL;
+		memcpy(&spec, buf + pos, prefix);
+		pos += prefix;
+		if (!spec.step_size || spec.step_size > 8 ||
+		    spec.step_size > (len - pos) / curve_size)
+			return -EINVAL;
+		pos += spec.step_size * curve_size;
 	}
-	memcpy(basp_header, temp_buff, sizeof(struct smart_basp_header));
-
-	mca_log_err("header: %d, %d, %d; %d, %d; %d, %d; %d, %d\n",
-		    basp_header->checksum, basp_header->type,
-		    basp_header->total_len, basp_header->jeita_ffc_term_size,
-		    basp_header->jeita_normal_term_size,
-		    basp_header->wired_ffc_size, basp_header->wired_normal_size,
-		    basp_header->wls_ffc_size, basp_header->wls_normal_size);
-
-	total_len = basp_header->total_len;
-	if ((total_len > buffer_size && info->map_flag) ||
-	    total_len < sizeof(struct smart_basp_header)) {
-		mca_log_err("Invalid total_len: %zu\n", total_len);
-		kfree(basp_header);
-		return -1;
-	}
-
-	for (i = sizeof(int); i < total_len; i++)
-		checksum += (uint8_t)temp_buff[i];
-
-	mca_log_err("cal checksum %d, origin checksum %d\n", checksum,
-		    basp_header->checksum);
-	if (checksum != basp_header->checksum) {
-		kfree(basp_header);
-		return -1;
-	}
-
-	kfree(basp_header);
-	return 0;
+	return pos == len ? 0 : -EINVAL;
 }
 
 static void smart_charge_handle_mmap_data(struct smart_charge_info *info)
@@ -1500,8 +1495,8 @@ static void smart_charge_handle_mmap_data(struct smart_charge_info *info)
 		mca_log_err("Invalid mmap buffer\n");
 		goto out;
 	}
-	if (smart_charge_cal_checksum(info)) {
-		mca_log_err("checksum failed\n");
+	if (smart_charge_validate_basp(info->mmap_addr, info->mmap_size)) {
+		mca_log_err("invalid BASP table\n");
 		goto out;
 	}
 
@@ -1517,17 +1512,27 @@ out:
 	}
 }
 
+/* One transfer buffer per device. Serialize open and final release. */
+static DEFINE_MUTEX(basp_lock);
+
 static int smart_charge_file_open(struct inode *inode, struct file *filp)
 {
 	struct smart_charge_info *info = NULL;
 
 	info = container_of(inode->i_cdev, struct smart_charge_info, pri_dev);
-	if (info->mmap_addr)
-		return 0;
+	mutex_lock(&basp_lock);
+	if (info->mmap_addr) {
+		mutex_unlock(&basp_lock);
+		return -EBUSY;
+	}
 
 	info->mmap_addr = kzalloc(PAGE_SIZE, GFP_KERNEL);
-	if (!info->mmap_addr)
-		return -1;
+	if (!info->mmap_addr) {
+		mutex_unlock(&basp_lock);
+		return -ENOMEM;
+	}
+	info->mmap_size = PAGE_SIZE;
+	mutex_unlock(&basp_lock);
 
 	mca_log_err("malloc memery succ\n");
 	filp->private_data = info;
@@ -1545,8 +1550,10 @@ static int smart_charge_file_close(struct inode *inode, struct file *filp)
 		return -EINVAL;
 	}
 
-	if (info && info->mmap_addr)
+	mutex_lock(&basp_lock);
+	if (info->mmap_addr)
 		smart_charge_handle_mmap_data(info);
+	mutex_unlock(&basp_lock);
 	mca_log_err("release memery succ\n");
 
 	return 0;
@@ -1621,9 +1628,11 @@ static long smart_charge_ioctl(struct file *file, unsigned int cmd,
 		ret = copy_from_user(info->mmap_addr, (void __user *)arg,
 				     PAGE_SIZE);
 		mca_log_info("data ret = %d\n", ret);
-		if (ret)
-			return -EINVAL;
-		break;
+		if (ret) {
+			memset(info->mmap_addr, 0, PAGE_SIZE);
+			return -EFAULT;
+		}
+		return smart_charge_validate_basp(info->mmap_addr, PAGE_SIZE);
 	default:
 		mca_log_err("invalid cmd\n");
 		return -EINVAL;

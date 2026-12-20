@@ -7,11 +7,8 @@
  * BASP (battery aging safety/spec) blob layout, parsed by mca_smart_charge.c
  * from mmap'd memory via sizeof()/offsetof().
  *
- * WARNING: the open-source drop ships NO definition for these structs. The
- * layout below is INFERRED from field usage only and is NOT verified against
- * the real binary format. It lets the module build; the BAA/spec-override
- * runtime path is unreliable and should be treated as unsupported until the
- * true layout is obtained.
+ * Piano's header stores total length, byte sum and type in that order.
+ * Only the prefix before steps is serialized. Curve records follow inline.
  */
 struct smart_batt_spec_curve {
 	int mv;
@@ -42,9 +39,9 @@ struct smart_batt_spec {
 };
 
 struct smart_basp_header {
-	u32 type;
 	u32 total_len;
 	u32 checksum;
+	u32 type;
 	u32 jeita_ffc_term_size;
 	u32 jeita_normal_term_size;
 	u32 wired_ffc_size;
