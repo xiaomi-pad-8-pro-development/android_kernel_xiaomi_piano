@@ -72,9 +72,18 @@ static int qcom_reboot_reason_reboot(struct notifier_block *this,
 			else
 				qpnp_pon_set_restart_reason(
 						(enum pon_restart_reason)reason->pon_reason);
-			break;
+			return NOTIFY_OK;
 		}
 	}
+
+	/*
+	 * An unknown command is a normal reboot. Store that, or the reason of
+	 * the previous reboot (such as recovery) would stay in place.
+	 */
+	if (reboot->nvmem_cell)
+		nvmem_cell_write(reboot->nvmem_cell,
+				 &reasons[RESTART_REASON_NORMAL].pon_reason,
+				 sizeof(reasons[RESTART_REASON_NORMAL].pon_reason));
 
 	return NOTIFY_OK;
 }
