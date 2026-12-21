@@ -1,0 +1,2 @@
+source "drivers/kernelsu/Kconfig"
+source "fs/nomount/Kconfig"

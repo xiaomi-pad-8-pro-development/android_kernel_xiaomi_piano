@@ -10,7 +10,21 @@
 | Config | |
 | --- | --- |
 | `piano_defconfig` | Plain |
-| `piano_ksu.config` | + KernelSU-Next, SUSFS |
+| `piano_sukisu.config` | + SukiSU Nova, SUSFS, NoMount |
+
+Use `SUKISU=1` with the auto build script to generate prebuilts for `6.6-sukisu`. Both variants use the `6.6` source branch.
+
+The rooted build refreshes three Git submodules before configuration. The plain build works without them.
+
+| Dependency | Upstream branch |
+| --- | --- |
+| [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/builtin) | `builtin` |
+| [NoMount](https://github.com/maxsteeel/nomount/tree/master) | `master` |
+| [SUSFS](https://gitlab.com/simonpunk/susfs4ksu/-/tree/gki-android15-6.6) | `gki-android15-6.6` |
+
+For a manual rooted build, run `python3 root-deps/prepare.py` before configuration, then build the `headers` target before the image with the same output directory. Use `--pinned` for the recorded gitlinks. The first run needs network access to initialize missing submodules.
+
+Piano patches in `root-deps/piano/` apply to generated sources in `.piano-root/current/`. The 6.6 SUSFS changes in the main tree retain the piano input filter. Preparation checks that the upstream patch matches those changes. KPM and SukiSU ADB root remain disabled. The manager APK is bundled separately by auto.
 
 | Branch | What |
 | --- | --- |

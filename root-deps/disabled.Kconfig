@@ -1,0 +1,4 @@
+# A plain checkout needs no root dependencies.
+config KSU
+	bool
+	default n

@@ -1,4 +1,15 @@
-[submodule "KernelSU-Next"]
-	path = KernelSU-Next
-	url = https://github.com/pershoot/KernelSU-Next
-	branch = dev-susfs
+[submodule "SukiSU"]
+	path = root-deps/SukiSU
+	url = https://github.com/SukiSU-Nova/SukiSU-Nova.git
+	branch = builtin
+	shallow = true
+[submodule "NoMount"]
+	path = root-deps/NoMount
+	url = https://github.com/maxsteeel/nomount.git
+	branch = master
+	shallow = true
+[submodule "SUSFS"]
+	path = root-deps/SUSFS
+	url = https://gitlab.com/simonpunk/susfs4ksu.git
+	branch = gki-android15-6.6
+	shallow = true

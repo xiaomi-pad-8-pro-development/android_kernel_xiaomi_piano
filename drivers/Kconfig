@@ -250,6 +250,7 @@ source "drivers/xiaomi/Kconfig"
 source "drivers/sandbox/Kconfig"
 
 source "drivers/ntag/Kconfig"
-source "drivers/kernelsu/Kconfig"
+
+source "$(if-success,test -f $(srctree)/drivers/kernelsu/Kconfig,root-deps/enabled.Kconfig,root-deps/disabled.Kconfig)"
 
 endmenu

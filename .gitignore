@@ -180,3 +180,7 @@ sphinx_*/
 # Xiaomi Add
 drivers/misc/hwid/
 drivers/misc/mi_sched/
+
+# Generated root dependency sources
+/.piano-root/
+!/root-deps/piano/*.patch

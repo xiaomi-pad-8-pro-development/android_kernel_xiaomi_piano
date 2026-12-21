@@ -1,0 +1,19 @@
+--- a/Makefile
++++ b/Makefile
+@@ -19,5 +19,5 @@
+ 
+ obj-$(CONFIG_NOMOUNT) += nomount.o
+-ccflags-y += -std=gnu11 -Wno-declaration-after-statement -O3 -fno-stack-protector
++ccflags-y += -std=gnu11 -Wno-declaration-after-statement -O3
+ 
+ ifeq ($(shell grep -qE '\(\*[[:space:]]*__get\)' $(srctree)/include/linux/xattr.h 2>/dev/null && echo 1 || echo 0),1)
+--- a/Kconfig
++++ b/Kconfig
+@@ -3,5 +3,6 @@
+ config NOMOUNT
+ 	tristate "NoMount Path Redirection Subsystem"
+-	default y
++	depends on KSU
++	default n
+ 	select KEYS
+ 	help
