@@ -971,27 +971,10 @@ static DEVICE_ATTR(usb_online, 0664, thermal_usb_online_show, NULL);
 static int usb_online_callback(struct notifier_block *nb, unsigned long val,
 			       void *data)
 {
-	static struct power_supply *usb_psy;
 	struct power_supply *psy = data;
-	union power_supply_propval ret = {
-		0,
-	};
-	int err = 0;
-	if (strcmp(psy->desc->name, "usb"))
-		return NOTIFY_OK;
-	if (!usb_psy)
-		usb_psy = power_supply_get_by_name("usb");
-	if (usb_psy) {
-		err = power_supply_get_property(usb_psy,
-						POWER_SUPPLY_PROP_ONLINE, &ret);
-		if (err) {
-			pr_err("usb online read error:%d\n", err);
-			return err;
-		}
-		usb_state.usb_online = ret.intval;
-		if (mi_thermal_dev.dev)
-			schedule_delayed_work(&mi_thermal_dev.work, 0);
-	}
+
+	if (!strcmp(psy->desc->name, "usb"))
+		schedule_delayed_work(&mi_thermal_dev.work, 0);
 	return NOTIFY_OK;
 }
 #endif
@@ -1453,7 +1436,23 @@ static void destroy_mi_powersave_node(void)
 #ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
 static void usb_online_work(struct work_struct *work)
 {
-	sysfs_notify(&mi_thermal_dev.dev->kobj, NULL, "usb_online");
+	union power_supply_propval ret = { 0 };
+	struct power_supply *usb_psy;
+	int err;
+
+	usb_psy = power_supply_get_by_name("usb");
+	if (!usb_psy)
+		return;
+	err = power_supply_get_property(usb_psy, POWER_SUPPLY_PROP_ONLINE,
+					&ret);
+	power_supply_put(usb_psy);
+	if (err) {
+		pr_err("usb online read error:%d\n", err);
+		return;
+	}
+	usb_state.usb_online = ret.intval;
+	if (mi_thermal_dev.dev)
+		sysfs_notify(&mi_thermal_dev.dev->kobj, NULL, "usb_online");
 }
 #endif
 
@@ -1479,14 +1478,15 @@ static int __init mi_thermal_interface_init(void)
 	create_mi_powersave_node();
 
 #ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
+	INIT_DELAYED_WORK(&mi_thermal_dev.work, usb_online_work);
 	usb_state.psy_nb.notifier_call = usb_online_callback;
 	result = power_supply_reg_notifier(&usb_state.psy_nb);
 	if (result < 0) {
 		pr_err("usb online notifier registration error. return: %d\n",
 		       result);
 	}
-
-	INIT_DELAYED_WORK(&mi_thermal_dev.work, usb_online_work);
+	/* The charger may have been there before this module. */
+	schedule_delayed_work(&mi_thermal_dev.work, 0);
 #endif
 	return 0;
 }
@@ -1494,8 +1494,8 @@ static int __init mi_thermal_interface_init(void)
 static void __exit mi_thermal_interface_exit(void)
 {
 #ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
-	if (mi_thermal_dev.dev)
-		cancel_delayed_work_sync(&mi_thermal_dev.work);
+	power_supply_unreg_notifier(&usb_state.psy_nb);
+	cancel_delayed_work_sync(&mi_thermal_dev.work);
 #endif
 #if defined(CONFIG_OF) && defined(CONFIG_DRM_PANEL)
 	if (screen_state_wq) {
