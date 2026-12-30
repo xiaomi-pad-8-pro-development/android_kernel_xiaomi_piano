@@ -90,6 +90,7 @@ struct platform_class_buckchg_ops {
 	int (*get_lpd_uart_control)(void *data, int *);
 	int (*get_pack_vbat)(void *data, int *);
 	int (*set_eu_model)(void *data, bool);
+	int (*set_cp_vendor_id)(void *data, int vendor);
 	int (*is_init_ok)(void *data);
 	int (*set_restart_aicl)(void *data, bool);
 	int (*get_pack_ibat)(void *data, int *);
@@ -192,6 +193,7 @@ int platform_class_buckchg_ops_get_lpd_uart_control(unsigned int role,
 						    int *lpd_uart_control);
 int platform_class_buckchg_ops_get_pack_vbat(unsigned int role, int *pvbat);
 int platform_class_buckchg_ops_set_eu_model(unsigned int role, bool en);
+int platform_class_buckchg_ops_set_cp_vendor_id(unsigned int role, int vendor);
 int platform_class_buckchg_ops_is_init_ok(unsigned int role);
 int platform_class_buckchg_ops_set_restart_aicl(unsigned int role, bool en);
 int platform_class_buckchg_ops_get_pack_ibat(unsigned int role, int *ibat);

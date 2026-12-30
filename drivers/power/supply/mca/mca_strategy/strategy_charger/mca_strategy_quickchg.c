@@ -5634,6 +5634,8 @@ static int mca_quick_charge_probe(struct platform_device *pdev)
 			return -EPROBE_DEFER;
 		}
 	}
+	(void)platform_class_buckchg_ops_set_cp_vendor_id(MAIN_BUCK_CHARGER,
+							  info->cp_chip_vendor);
 
 	info->input_suspend_voter = mca_find_votable("input_suspend");
 	if (!info->input_suspend_voter) {

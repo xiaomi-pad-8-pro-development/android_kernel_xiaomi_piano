@@ -81,6 +81,7 @@ enum mca_subpmic_prop {
 	SUBPMIC_PROP_EU_MODEL = 0x2028,
 	SUBPMIC_PROP_AICL_STATUS = 0x2029,
 	SUBPMIC_PROP_PACK_TBAT = 0x202a,
+	SUBPMIC_PROP_CP_VENDOR_ID = 0x202c,
 	SUBPMIC_PROP_USB_ONLINE = 0x20001,
 	SUBPMIC_PROP_BUS_VOLT = 0x20002,
 	SUBPMIC_PROP_USB_SNS_VOLT = 0x20003,
@@ -747,6 +748,21 @@ static int qcom_subpmic_set_eu_model(void *data, bool en)
 	return 0;
 }
 
+static int qcom_subpmic_set_cp_vendor_id(void *data, int vendor)
+{
+	/* The ADSP takes the vendor and the work mode, which starts at 0. */
+	u32 val[2] = { vendor, 0 };
+	int rc;
+
+	rc = mca_adsp_glink_write_prop(SUBPMIC_PROP_CP_VENDOR_ID, val,
+				       sizeof(val));
+	if (rc < 0)
+		mca_log_err("Failed to write cp vendor to adsp: %d\n", rc);
+
+	mca_log_info("set_cp_vendor_id = %d\n", vendor);
+	return rc;
+}
+
 static struct protocol_class_qc_ops g_adsp_qc_ops = {
 	.protocol_qc_get_qc_type = qcom_subpmic_get_usb_real_type,
 	.protocol_qc_set_volt = qcom_subpmic_set_qc_volt,
@@ -818,6 +834,7 @@ static struct platform_class_buckchg_ops g_qcom_buckchg_ops = {
 	.get_pack_vbat = qcom_subpmic_get_pack_vbat,
 	.get_pack_ibat = qcom_subpmic_get_pack_ibat,
 	.set_eu_model = qcom_subpmic_set_eu_model,
+	.set_cp_vendor_id = qcom_subpmic_set_cp_vendor_id,
 	.get_aicl_status = qcom_subpmic_get_aicl_status,
 	.set_too_hot_limit = qcom_subpmic_set_too_hot_limit,
 	.get_pack_tbat = qcom_subpmic_get_pack_tbat,

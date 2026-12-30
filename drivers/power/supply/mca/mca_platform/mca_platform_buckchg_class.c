@@ -990,6 +990,18 @@ int platform_class_buckchg_ops_set_eu_model(unsigned int role, bool en)
 }
 EXPORT_SYMBOL(platform_class_buckchg_ops_set_eu_model);
 
+int platform_class_buckchg_ops_set_cp_vendor_id(unsigned int role, int vendor)
+{
+	struct platform_class_buckchg_data *temp_data =
+		platform_class_buckchg_get_ops_data(role);
+
+	if (platform_class_buckchg_invalid_ops(temp_data, set_cp_vendor_id))
+		return -1;
+
+	return temp_data->ops->set_cp_vendor_id(temp_data->data, vendor);
+}
+EXPORT_SYMBOL(platform_class_buckchg_ops_set_cp_vendor_id);
+
 int platform_class_buckchg_ops_is_init_ok(unsigned int role)
 {
 	struct platform_class_buckchg_data *temp_data =
