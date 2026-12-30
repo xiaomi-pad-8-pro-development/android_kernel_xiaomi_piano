@@ -736,14 +736,28 @@ static const char *cnss_get_xiaomi_bdf_name(void)
 	switch (get_hw_version_platform()) {
 	case HARDWARE_PROJECT_PIANO:
 		if (get_hw_country_version() == CountryGlobal)
-			return "bd_o8gl.elf";
-		return "bd_o8.elf";
+			return "bd_p81gl.elf";
+		return "bd_p81.elf";
 	default:
 		return NULL;
 	}
 }
+
+#define XIAOMI_REGDB_FILE_NAME	"regdb_xiaomi.bin"
+
+static const char *cnss_get_xiaomi_regdb_name(void)
+{
+	if (get_hw_version_platform() == HARDWARE_PROJECT_PIANO)
+		return XIAOMI_REGDB_FILE_NAME;
+	return NULL;
+}
 #else
 static const char *cnss_get_xiaomi_bdf_name(void)
+{
+	return NULL;
+}
+
+static const char *cnss_get_xiaomi_regdb_name(void)
 {
 	return NULL;
 }
@@ -810,7 +824,8 @@ static int cnss_get_bdf_file_name(struct cnss_plat_data *plat_priv,
 		}
 		break;
 	case CNSS_BDF_REGDB:
-		snprintf(filename_tmp, filename_len, REGDB_FILE_NAME);
+		snprintf(filename_tmp, filename_len, "%s",
+			 cnss_get_xiaomi_regdb_name() ?: REGDB_FILE_NAME);
 		break;
 	case CNSS_BDF_HDS:
 		snprintf(filename_tmp, filename_len, HDS_FILE_NAME);
