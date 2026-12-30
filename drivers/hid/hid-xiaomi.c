@@ -100,6 +100,14 @@ static int xiaomi_input_mapping(struct hid_device *hdev, struct hid_input *hi,
 
 	switch (field->report->id) {
 	case 2:
+		/*
+		 * Without its report 2 keys a pen may get no input device, and
+		 * the panel only scans for pens that have one. Only the Pro has
+		 * always had them dropped.
+		 */
+		if (hdev->product != BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO)
+			return 0;
+		return -1;
 	case 5:
 	case 6:
 		return -1;
