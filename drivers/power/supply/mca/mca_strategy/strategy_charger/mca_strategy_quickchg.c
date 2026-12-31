@@ -362,6 +362,16 @@ static bool stategy_quickchg_is_pdo_9v(struct mca_quick_charge_info *info)
 	return is_support_9v;
 }
 
+/*
+ * XM_CHARGER_TYPE_PD_VERIFY is a PPS adapter that did not pass Xiaomi's check,
+ * XM_CHARGER_TYPE_PPS is one that did: see adsp_pd_protocol_get_pd_type().
+ */
+static bool mca_quick_charge_is_third_pps(struct mca_quick_charge_info *info)
+{
+	return info->support_third_pps_power &&
+	       info->proc_data.adp_type == XM_CHARGER_TYPE_PD_VERIFY;
+}
+
 static int
 mca_quick_charge_req_adp_volt_and_cur(struct mca_quick_charge_info *info)
 {
@@ -375,6 +385,14 @@ mca_quick_charge_req_adp_volt_and_cur(struct mca_quick_charge_info *info)
 
 	if (info->proc_data.cur_adp_volt > info->proc_data.max_adp_volt)
 		info->proc_data.cur_adp_volt = info->proc_data.max_adp_volt;
+
+	if (mca_quick_charge_is_third_pps(info) && info->third_pps_vbus_max &&
+	    info->third_pps_ibus_max) {
+		info->proc_data.cur_adp_cur = min(info->proc_data.cur_adp_cur,
+						  info->third_pps_ibus_max);
+		info->proc_data.cur_adp_volt = min(info->proc_data.cur_adp_volt,
+						   info->third_pps_vbus_max);
+	}
 
 	if (info->proc_data.cur_adp_volt < info->proc_data.min_adp_volt) {
 		mca_log_err("volt req too low, return err\n");
@@ -1205,6 +1223,7 @@ static int mca_quick_charge_can_tbat_do_charge(
 		&info->batt_para[role];
 	struct mca_quick_charge_temp_para *temp_para;
 	int temp = 0;
+	int vbat = 0;
 	int ret, i, flag = 0;
 	const struct mca_hwid *hwid = mca_get_hwid_info();
 
@@ -1236,10 +1255,15 @@ static int mca_quick_charge_can_tbat_do_charge(
 
 	mca_log_info("temp_para_index new %d, old %d\n", i,
 		     info->proc_data.temp_para_index[role]);
-	if (!temp_para->max_current) {
+	(void)strategy_class_fg_ops_get_voltage(&vbat);
+	if (!temp_para->max_current ||
+	    (info->avoid_overvolt_at_high_temp &&
+	     i >= batt_para->temp_para_size - 2 &&
+	     vbat > MCA_QUICK_CHG_HOT_VBAT_MAX)) {
 		mca_log_info("%d temp is out of range\n", temp);
 		mca_log_info(
-			"max_current is 0, should set fast charge to false\n");
+			"max_current is 0 or vbat %d too high, should set fast charge to false\n",
+			vbat);
 		info->proc_data.ffc_flag = 0;
 		strategy_class_fg_set_fastcharge(false);
 
@@ -2463,6 +2487,8 @@ static int mca_quick_charge_select_max_ibat(struct mca_quick_charge_info *info)
 		cur_max -= 200;
 		if (cur_max > MCA_QUICK_CHG_PPS_BOOST_FCC_CURR_TH)
 			cur_max = MCA_QUICK_CHG_PPS_BOOST_FCC_CURR_TH;
+		if (info->support_third_pps_power && info->third_pps_ibat_limit)
+			cur_max = min(cur_max, info->third_pps_ibat_limit);
 	}
 	mca_log_info("support_base_flip:[]: %d\n", info->support_base_flip);
 	if (info->support_base_flip) {
@@ -3673,8 +3699,11 @@ static int mca_quick_charge_process_event(int event, int value, void *data)
 	case MCA_EVENT_PPS_PTF:
 		info->pps_ptf = value;
 		mca_log_info("pps_ptf= %d\n", info->pps_ptf);
+		/* Stock stops at the warning already */
 		if (info->pps_ptf ==
-		    USBPD_QUICK_DPM_PORT_PPS_PTF_NOT_OVERTEMP) {
+			    USBPD_QUICK_DPM_PORT_PPS_PTF_NOT_WARNING ||
+		    info->pps_ptf ==
+			    USBPD_QUICK_DPM_PORT_PPS_PTF_NOT_OVERTEMP) {
 			mca_log_info(
 				"exit quick charge when PPS_PTF too high %d\n",
 				value);
@@ -4500,6 +4529,38 @@ static void mca_quick_charge_parse_vfc_info(struct mca_quick_charge_info *info)
 	}
 }
 
+/* Limits for PPS adapters that did not pass Xiaomi's check */
+static void mca_quick_charge_parse_third_pps(struct device_node *node,
+					     struct mca_quick_charge_info *info)
+{
+	const struct mca_hwid *hwid = mca_get_hwid_info();
+
+	info->support_third_pps_power =
+		of_property_read_bool(node, "support-third-pps-power");
+	if (!info->support_third_pps_power)
+		return;
+
+	if (hwid && hwid->country_version != CountryCN) {
+		(void)mca_parse_dts_u32(node, "gl_third_pps_vbus_max",
+					&info->third_pps_vbus_max, 0);
+		(void)mca_parse_dts_u32(node, "gl_third_pps_ibus_max",
+					&info->third_pps_ibus_max, 0);
+		(void)mca_parse_dts_u32(node, "gl_third_pps_ibat_limit",
+					&info->third_pps_ibat_limit, 6000);
+	}
+	if (!info->third_pps_vbus_max && !info->third_pps_ibus_max) {
+		(void)mca_parse_dts_u32(node, "third_pps_vbus_max",
+					&info->third_pps_vbus_max, 0);
+		(void)mca_parse_dts_u32(node, "third_pps_ibus_max",
+					&info->third_pps_ibus_max, 0);
+		(void)mca_parse_dts_u32(node, "third_pps_ibat_limit",
+					&info->third_pps_ibat_limit, 6000);
+	}
+	mca_log_info("third pps: vbus %d, ibus %d, ibat %d\n",
+		     info->third_pps_vbus_max, info->third_pps_ibus_max,
+		     info->third_pps_ibat_limit);
+}
+
 static int mca_quick_charge_parse_dt(struct mca_quick_charge_info *info)
 {
 	struct device_node *node = info->dev->of_node;
@@ -4599,6 +4660,9 @@ static int mca_quick_charge_parse_dt(struct mca_quick_charge_info *info)
 				MCA_QUICK_CHG_SWITCH_PMIC_TH);
 	info->has_gbl_batt_para =
 		of_property_read_bool(node, "has-global-batt-para");
+	mca_quick_charge_parse_third_pps(node, info);
+	info->avoid_overvolt_at_high_temp =
+		of_property_read_bool(node, "avoid-overvolt-at-high-temp");
 	info->support_base_flip =
 		of_property_read_bool(node, "support-base-flip");
 	info->pmic_single_cp_chg =

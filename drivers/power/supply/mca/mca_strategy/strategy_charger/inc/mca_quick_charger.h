@@ -69,6 +69,8 @@
 #define MCA_QUICK_CHG_BUCK_ICL_CURR_TH 0
 #define MCA_QUICK_CHG_BUCK_FCC_CURR_TH 0
 #define MCA_QUICK_CHG_PPS_BOOST_FCC_CURR_TH 11000
+/* mV, for the two hottest zones */
+#define MCA_QUICK_CHG_HOT_VBAT_MAX 4060
 #define MCA_QUICK_CHG_TERM_CURR_DEFAULT 565
 #define MCA_QUICK_CHG_TERM_VOLT_DEFAULT 4480
 #define MCA_QUICK_CHG_IBUS_TH_DEFAULT 1500
@@ -521,6 +523,11 @@ struct mca_quick_charge_info {
 	int pmic_chg_need_fixed_volt;
 	int max_vbat_threshold;
 	int has_gbl_batt_para;
+	bool support_third_pps_power;
+	int third_pps_vbus_max;
+	int third_pps_ibus_max;
+	int third_pps_ibat_limit;
+	bool avoid_overvolt_at_high_temp;
 	bool taper_done_no_retry;
 	bool pd_switch_to_pmic;
 	struct mca_quick_charge_volt_step_para vstep_para[VSTEP_PARA_MAX_GROUP];
