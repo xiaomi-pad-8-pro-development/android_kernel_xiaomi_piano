@@ -534,10 +534,12 @@ static int mca_wireless_rev_charger_boost_config(int enable)
 	src_enable = (en_boost << 16) | (info->rev_boost_src << 8) | enable;
 
 	if (enable) {
-		ret |= platform_class_cp_enable_ovpgate_with_check(
-			CP_ROLE_MASTER, REVCHG_TYPE, false);
-		mca_log_err("close ovp gate!!!,ret = %d", ret);
-		msleep(100);
+		if (!info->support_tx_only) {
+			ret |= platform_class_cp_enable_ovpgate_with_check(
+				CP_ROLE_MASTER, REVCHG_TYPE, false);
+			mca_log_err("close ovp gate!!!,ret = %d", ret);
+			msleep(100);
+		}
 
 		src_voltage = (info->rev_boost_src << 16) | voltage;
 		mca_log_err("enable boost!!!");
@@ -668,9 +670,11 @@ static int mca_wireless_rev_firmware_update_boost_config(int enable)
 	src_enable = (en_boost << 16) | (info->rev_boost_default << 8) | enable;
 
 	if (enable) {
-		ret |= platform_class_cp_enable_ovpgate_with_check(
-			CP_ROLE_MASTER, REVCHG_TYPE, false);
-		msleep(100);
+		if (!info->support_tx_only) {
+			ret |= platform_class_cp_enable_ovpgate_with_check(
+				CP_ROLE_MASTER, REVCHG_TYPE, false);
+			msleep(100);
+		}
 		src_voltage = (info->rev_boost_default << 16) | voltage;
 		ret |= platform_class_buckchg_ops_set_boost_voltage(
 			MAIN_BUCK_CHARGER, src_voltage);
