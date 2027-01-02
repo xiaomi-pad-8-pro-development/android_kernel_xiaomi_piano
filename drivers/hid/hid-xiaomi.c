@@ -9,7 +9,7 @@
 #include <linux/module.h>
 #include <linux/hid.h>
 
-#include "hid-ids.h"
+#include "hid-xiaomi-pen.h"
 
 /* Fixed Mi Silent Mouse report descriptor */
 /* Button's Usage Maximum changed from 3 to 5 to make side buttons work */
@@ -76,51 +76,15 @@ static __u8 *xiaomi_report_fixup(struct hid_device *hdev, __u8 *rdesc,
 	return rdesc;
 }
 
-/*
- * The Focus Pen and Focus Pen Pro send their gestures, tip pressure and
- * motion in reports 2, 5 and 6 for the touch controller host, which reads
- * them over hidraw. The descriptor leaves the pressure and motion collections
- * on the keyboard usage page, so the input layer would turn every sample into
- * a Keypad Plus press and every gesture into keypad navigation. Keep them off
- * the input devices.
- */
-static int xiaomi_input_mapping(struct hid_device *hdev, struct hid_input *hi,
-				struct hid_field *field, struct hid_usage *usage,
-				unsigned long **bit, int *max)
-{
-	if (hdev->vendor != BT_VENDOR_ID_XIAOMI_PEN)
-		return 0;
-
-	/*
-	 * Stock reads the squeeze, double tap and slide gestures as buttons
-	 * 7 to 10 of the HID button page. Only the keyboard page is noise.
-	 */
-	if ((usage->hid & HID_USAGE_PAGE) == HID_UP_BUTTON)
-		return 0;
-
-	switch (field->report->id) {
-	case 2:
-		/*
-		 * Without its report 2 keys a pen may get no input device, and
-		 * the panel only scans for pens that have one. Only the Pro has
-		 * always had them dropped.
-		 */
-		if (hdev->product != BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO)
-			return 0;
-		return -1;
-	case 5:
-	case 6:
-		return -1;
-	}
-
-	return 0;
-}
-
 static const struct hid_device_id xiaomi_devices[] = {
 	{ HID_BLUETOOTH_DEVICE(USB_VENDOR_ID_XIAOMI, USB_DEVICE_ID_MI_SILENT_MOUSE) },
 	{ HID_BLUETOOTH_DEVICE(BT_VENDOR_ID_XIAOMI_PEN, BT_DEVICE_ID_XIAOMI_FOCUS_PEN) },
-	{ HID_BLUETOOTH_DEVICE(BT_VENDOR_ID_XIAOMI_PEN, BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO) },
-	{ HID_BLUETOOTH_DEVICE(BT_VENDOR_ID_XIAOMI_PEN, BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO_POCO) },
+#if !IS_ENABLED(CONFIG_HID_PIANO_PEN)
+	{ HID_BLUETOOTH_DEVICE(BT_VENDOR_ID_XIAOMI_PEN,
+			       BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO) },
+	{ HID_BLUETOOTH_DEVICE(BT_VENDOR_ID_XIAOMI_PEN,
+			       BT_DEVICE_ID_XIAOMI_FOCUS_PEN_PRO_POCO) },
+#endif
 	{ }
 };
 MODULE_DEVICE_TABLE(hid, xiaomi_devices);

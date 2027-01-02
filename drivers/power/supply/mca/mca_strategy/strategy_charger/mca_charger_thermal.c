@@ -959,7 +959,8 @@ static int mca_charger_thermal_get_max_level(struct thermal_cooling_device *tcd,
 	if (!info)
 		return -1;
 
-	*state = info->wired_ctrl_info.max_level + 1;
+	/* Level zero releases the vote. Level N indexes table row N - 1. */
+	*state = info->wired_ctrl_info.max_level;
 
 	return 0;
 }
@@ -984,6 +985,9 @@ static int mca_charger_thermal_set_cur_level(struct thermal_cooling_device *tcd,
 
 	if (!info)
 		return -1;
+
+	if (state > info->wired_ctrl_info.max_level)
+		return -EINVAL;
 
 	info->wired_ctrl_info.limit_level = (int)state;
 

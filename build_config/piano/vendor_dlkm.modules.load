@@ -296,6 +296,7 @@ btfm_slim_codec.ko
 bt_fm_swr.ko
 nt36532_touch.ko
 xiaomi_touch.ko
+hid-piano-pen.ko
 camera.ko
 cameralog.ko
 cameramsger.ko

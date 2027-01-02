@@ -1,0 +1,20 @@
+What:		/dev/piano_pen
+Date:		January 2027
+KernelVersion:	6.6 (piano)
+Contact:	Xiaomi Pad 8 Pro development
+Description:
+		The hid-piano-pen module exposes a read-only pressure stream
+		for the tablet's touch HAL. It accepts Bluetooth vendor 0022,
+		products 5081 and 3281. Each positive read returns exactly one
+		15-byte HID input report including report ID 5 as byte zero.
+		The remaining bytes are opaque to the driver. A non-zero read
+		smaller than 15 bytes fails with EMSGSIZE without consuming data.
+
+		Open the device read-only. A second open fails with EBUSY.
+		Poll signals POLLIN and POLLRDNORM when a report is available.
+		An empty read blocks or returns EAGAIN with O_NONBLOCK. The
+		queue holds the newest 64 reports. The first valid report
+		selects one pen until it disconnects or the reader closes.
+		Either event discards queued reports. The same open file
+		descriptor can receive reports after a reconnect.
+Users:		piano vendor pen HAL

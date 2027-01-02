@@ -493,6 +493,18 @@ config HID_XIAOMI
 	  Mouse Silent Edition, and keeps the Xiaomi Focus Pen Pro pressure
 	  and gesture reports from turning into key presses.
 
+config HID_PIANO_PEN
+	tristate "Xiaomi Pad 8 Pro Focus Pen Pro pressure bridge"
+	depends on HID_XIAOMI && UHID
+	help
+	  Handle Xiaomi and POCO Focus Pen Pro Bluetooth devices. Keep normal
+	  pen input and forward pressure reports to the tablet touch HAL
+	  through /dev/piano_pen. Enable this only when userspace consumes
+	  the pressure stream. If disabled, HID_XIAOMI still handles input.
+
+	  To compile this driver as a module, choose M here. The module
+	  will be called hid-piano-pen.
+
 config HID_GYRATION
 	tristate "Gyration remote control"
 	help
